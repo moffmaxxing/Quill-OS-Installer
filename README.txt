@@ -1,4 +1,4 @@
-QUILL OS INSTALLER AND CONFIGURATION  (version 1.5)
+QUILL OS INSTALLER AND CONFIGURATION  (version 1.6)
 =====================================================
 A small window for installing and updating Quill OS.  Not part of Quill OS itself - it is a normal Windows program.
 
@@ -9,14 +9,14 @@ START IT
   (the normal python.org installer includes it).
 
 THE WINDOW
-  Top      Drive list (every drive, USB drives marked "USB / removable"; plus Home, Desktop, Documents, Downloads),
-           Back / Fwd / Up, an editable path box (Enter goes there; Ctrl+L selects it) and Explorer (opens this folder in
-           Windows Explorer).  Under it is a clickable address bar (C:\ > Users > me > Documents): click any part to jump there.
+  Top      Back / Forward / Up, an editable path box (Enter goes there; Ctrl+L selects it) and Open in Explorer.  Under it is a
+           clickable address bar (C:\ > Users > me > Documents): click any part to jump there.
   Left     A folder tree like Explorer's navigation pane: Quick access (Home, Desktop, Documents, Downloads, your Quill OS
-           folder) and every drive.  Click the little arrows to open folders; click a folder to show it.
+           folder) and every drive (USB drives are marked "USB / removable").  Click the little arrows to open folders; click a folder to show it.
   List     Double-click a folder to open it, a .zip to extract it (opens Extract to...).  Ctrl / Shift click selects several items; Ctrl+A all.
            Backspace = up, F5 = refresh, right-click = menu.
-  Files    Copy / Cut / Paste (Ctrl+C / X / V) work on all selected files and folders and paste into the folder you
+  Files    One row of buttons under the list: Copy, Cut, Paste | Move to..., Extract to... | More (Copy folder path, Copy item
+           path, Show in Explorer).  The same commands are in the right-click menu.  Copy / Cut / Paste (Ctrl+C / X / V) work on all selected files and folders and paste into the folder you
            are looking at.  Move to... opens the same folder window for the destination and moves the selection there.
            Extract to... asks where to unzip the selected .zip file(s) with an Explorer-style folder window (back / forward /
            up, address bar, folder tree, New folder, or type a path).  It remembers the last folder you used.  A zip that
@@ -28,16 +28,15 @@ THE WINDOW
   Quill    Boot Quill OS        starts QuillOS.exe.  Quill OS then opens a window asking where to boot (Terminal or Kernel).
            Quill Compiler       starts QuillCompiler.exe (or its shortcut / launch.bat).
            Build Quill OS       opens build.bat from the Quill OS folder in its own window.
-           Remove shortcuts     removes old "Quill OS" shortcuts from the Desktop and Start Menu (asks first).
            Disk size...         changes the size of the Quill OS virtual disk (1 - 128 MB).  If Quill OS is closed the size is
                                 written into the disk image (a copy of the old disk is kept as quillos.disk.bak).  If Quill OS
                                 is open it is told instead: it applies the size and shows a box saying the disk size has
                                 changed and the system must be restarted (never a kernel panic).  The size cannot be smaller
                                 than the data stored.
-           Delete Quill OS folder   moves the Quill OS folder to the Recycle Bin (so you can undo it).  It only deletes a
+           Delete Quill OS folder   (on the right, apart from the others) moves the Quill OS folder to the Recycle Bin (so you can undo it).  It only deletes a
                                 folder that really is Quill OS (has quillos.py and an osimage folder), never a drive.
                                 Your Quill OS accounts and files are NOT deleted - they live in %APPDATA%\QuillOS.
-  The "Quill OS folder" line shows which folder the Quill buttons use.  It is found automatically (next to this tool, in
+  The "Folder" line in the Quill OS box shows which folder its buttons use.  It is found automatically (next to this tool, in
   Documents\Quill ...); to change it, open the folder in the list and press "Use this folder".
 
 UPDATING QUILL OS (the usual steps)
@@ -78,3 +77,12 @@ Update 1.5
 - "Build shortcuts" is now "Remove shortcuts": it finds old "Quill OS.lnk" files on the Desktop and in the Start Menu and
   removes them after you confirm.
 - When Quill OS boots (Quill OS 4.0), a window asks where to boot to: Terminal or Kernel. Cancel closes Quill OS.
+
+Update 1.6
+----------
+- The Remove shortcuts button is gone (Quill OS has no shortcuts any more).
+- Tidier window: the drive drop-down is gone (the folder tree on the left already lists every drive and the quick places);
+  Back / Forward / Up and the path box share one row; the seven file buttons became one slim row (Copy, Cut, Paste | Move to...,
+  Extract to... | More); the Quill buttons sit in one "Quill OS" box with the folder line above them: Boot Quill OS (bold),
+  Quill Compiler, Build Quill OS, Disk size..., and Delete Quill OS folder on its own at the right.
+

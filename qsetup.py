@@ -8,7 +8,7 @@ A small Windows tool for installing / updating Quill OS:
     - copy / move / delete / zip extraction are handed to Windows Explorer's own engine (its progress + replace dialogs)
   * delete the Quill OS folder (so a new zip can be unzipped in its place)
   * boot Quill OS (it asks where to boot: Terminal or Kernel), open the Quill Compiler
-  * build Quill OS (opens build.bat); remove old Quill OS Desktop / Start Menu shortcuts (Quill OS has none any more)
+  * build Quill OS (opens build.bat)
   * change the Quill OS disk size and apply it to the system
 
 Needs Python 3.8+ with tkinter (the normal python.org install has it).   Run:  py qsetup.py   (or launch.bat)
@@ -29,7 +29,7 @@ import zlib
 
 IS_WIN = os.name == "nt"
 APP = "Quill OS Installer and Configuration"
-VERSION = "1.5"
+VERSION = "1.6"
 MAX_LIMIT_MB = 128                      # the same ceiling Quill OS itself uses
 
 
@@ -166,24 +166,6 @@ BUILD_BAT_TEMPLATE = r"C:\Users\%USERNAME%\OneDrive\Documents\Quill\QuillOS\buil
 def fixed_boot_exe():
     """The exact QuillOS.exe that 'Boot Quill OS' starts (%USERNAME% is filled in with the signed-in Windows user)."""
     return os.path.expandvars(BOOT_EXE_TEMPLATE)
-
-
-def old_os_shortcuts():
-    """'Quill OS.lnk' files that older versions put on the Desktop and in the Start Menu (exact names only)."""
-    folders = desktop_dirs()
-    for var in ("APPDATA", "PROGRAMDATA"):
-        if os.environ.get(var):
-            folders.append(os.path.join(os.environ[var], "Microsoft", "Windows", "Start Menu", "Programs"))
-    found = []
-    for d in folders:
-        try:
-            names = os.listdir(d)
-        except OSError:
-            continue
-        for n in names:
-            if n.lower() in ("quill os.lnk", "quillos.lnk"):
-                found.append(os.path.join(d, n))
-    return found
 
 
 def boot_target(os_dir):
@@ -1076,25 +1058,28 @@ def run_gui():
                     style.theme_use(theme)
                     break
             style.configure("Danger.TButton", foreground="#a00000")
-            pad = {"padx": 6, "pady": 3}
+            try:
+                style.configure("Primary.TButton", font=("Segoe UI" if IS_WIN else "TkDefaultFont", 9, "bold"))
+            except Exception:
+                pass
+            pad = {"padx": 8, "pady": 3}
 
+            # ---- row 1: where you are
             top = ttk.Frame(r)
-            top.pack(fill="x", **pad)
-            self.drive_var = tk.StringVar()
-            self.drive_box = ttk.Combobox(top, textvariable=self.drive_var, state="readonly", width=24)
-            self.drive_box.pack(side="left")
-            self.drive_box.bind("<<ComboboxSelected>>", self.on_drive)
-            ttk.Button(top, text="Back", width=5, command=self.back).pack(side="left", padx=(6, 0))
-            ttk.Button(top, text="Fwd", width=4, command=self.forward).pack(side="left", padx=(2, 0))
-            ttk.Button(top, text="Up", width=4, command=self.up).pack(side="left", padx=(2, 0))
+            top.pack(fill="x", padx=8, pady=(8, 3))
+            ttk.Button(top, text="< Back", width=7, command=self.back).pack(side="left")
+            ttk.Button(top, text="Forward >", width=9, command=self.forward).pack(side="left", padx=(3, 0))
+            ttk.Button(top, text="Up", width=5, command=self.up).pack(side="left", padx=(3, 0))
             self.path_var = tk.StringVar()
             self.path_entry = ttk.Entry(top, textvariable=self.path_var)
-            self.path_entry.pack(side="left", fill="x", expand=True, padx=6)
+            self.path_entry.pack(side="left", fill="x", expand=True, padx=8)
             self.path_entry.bind("<Return>", lambda e: self.go(self.path_var.get().strip().strip('"')))
-            ttk.Button(top, text="Explorer", width=9, command=self.explorer).pack(side="left")
+            ttk.Button(top, text="Open in Explorer", command=self.explorer).pack(side="left")
 
             self.crumb_bar = ttk.Frame(r)                       # clickable address bar: C:\\ > Users > me > Documents
-            self.crumb_bar.pack(fill="x", padx=6)
+            self.crumb_bar.pack(fill="x", padx=8)
+
+            # ---- the folder tree and the file list
             paned = ttk.PanedWindow(r, orient="horizontal")
             paned.pack(fill="both", expand=True, **pad)
             self.nav = NavTree(paned, self.go, self.nav_extras())
@@ -1123,28 +1108,40 @@ def run_gui():
             self.tree.bind("<Button-3>", self.context_menu)
             r.bind("<Control-l>", lambda e: (self.path_entry.focus_set(), self.path_entry.select_range(0, "end")))
 
-            files = ttk.LabelFrame(r, text="Files  (select several with Ctrl / Shift click)")
-            files.pack(fill="x", **pad)
-            for label, cmd in (("Copy", self.do_copy), ("Cut", self.do_cut), ("Paste", self.do_paste),
-                               ("Move to...", self.move_to), ("Extract to...", self.extract),
-                               ("Copy folder path", self.copy_folder_path), ("Copy item path", self.copy_item_path)):
-                ttk.Button(files, text=label, command=cmd).pack(side="left", padx=3, pady=3, expand=True, fill="x")
+            # ---- one slim row of file buttons (the rest are under More, and in the right-click menu)
+            bar = ttk.Frame(r)
+            bar.pack(fill="x", padx=8, pady=(0, 3))
+            for label, cmd in (("Copy", self.do_copy), ("Cut", self.do_cut), ("Paste", self.do_paste)):
+                ttk.Button(bar, text=label, width=7, command=cmd).pack(side="left", padx=(0, 3))
+            ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=6)
+            for label, cmd in (("Move to...", self.move_to), ("Extract to...", self.extract)):
+                ttk.Button(bar, text=label, command=cmd).pack(side="left", padx=(0, 3))
+            more = ttk.Menubutton(bar, text="More")
+            more_menu = tk.Menu(more, tearoff=0)
+            more_menu.add_command(label="Copy folder path", command=self.copy_folder_path)
+            more_menu.add_command(label="Copy item path", command=self.copy_item_path)
+            more_menu.add_separator()
+            more_menu.add_command(label="Show in Explorer", command=lambda: self.explorer(True))
+            more["menu"] = more_menu
+            more.pack(side="left", padx=(3, 0))
+            ttk.Label(bar, text="Ctrl / Shift click selects several", foreground="#666666").pack(side="right")
 
-            q = ttk.LabelFrame(r, text="Quill")
+            # ---- Quill OS: its folder, then what you can do with it
+            q = ttk.LabelFrame(r, text="Quill OS")
             q.pack(fill="x", **pad)
-            row1 = ttk.Frame(q)
-            row1.pack(fill="x")
-            for label, cmd in (("Boot Quill OS", self.boot_os), ("Quill Compiler", self.open_compiler),
-                               ("Build Quill OS", self.build_os), ("Remove shortcuts", self.remove_shortcuts),
+            info = ttk.Frame(q)
+            info.pack(fill="x", padx=8, pady=(5, 0))
+            ttk.Label(info, text="Folder:").pack(side="left")
+            ttk.Label(info, textvariable=self.osdir_text, foreground="#444444").pack(side="left", fill="x", expand=True, padx=(5, 0))
+            ttk.Button(info, text="Use this folder", command=self.set_os_folder).pack(side="right")
+            acts = ttk.Frame(q)
+            acts.pack(fill="x", padx=8, pady=8)
+            ttk.Button(acts, text="Boot Quill OS", style="Primary.TButton", command=self.boot_os).pack(side="left")
+            for label, cmd in (("Quill Compiler", self.open_compiler), ("Build Quill OS", self.build_os),
                                ("Disk size...", self.disk_dialog)):
-                ttk.Button(row1, text=label, command=cmd).pack(side="left", padx=3, pady=3, expand=True, fill="x")
-            ttk.Button(row1, text="Delete Quill OS folder", style="Danger.TButton",
-                       command=self.delete_os).pack(side="left", padx=3, pady=3, expand=True, fill="x")
-            row2 = ttk.Frame(q)
-            row2.pack(fill="x")
-            ttk.Label(row2, text="Quill OS folder:").pack(side="left", padx=(6, 3))
-            ttk.Label(row2, textvariable=self.osdir_text, foreground="#444444").pack(side="left", fill="x", expand=True)
-            ttk.Button(row2, text="Use this folder", command=self.set_os_folder).pack(side="right", padx=3, pady=2)
+                ttk.Button(acts, text=label, command=cmd).pack(side="left", padx=(5, 0))
+            ttk.Button(acts, text="Delete Quill OS folder...", style="Danger.TButton",
+                       command=self.delete_os).pack(side="right")
 
             ttk.Label(r, textvariable=self.status, anchor="w", relief="sunken").pack(fill="x", side="bottom")
 
@@ -1226,17 +1223,6 @@ def run_gui():
         # ---------------------------------------------------------------- navigating
         def refresh_drives(self):
             self.drives = list_drives()
-            names = [t for _, t in self.drives] + ["-- " + n + " --" for n, _ in quick_places()]
-            self.drive_box["values"] = names
-
-        def on_drive(self, _e=None):
-            i = self.drive_box.current()
-            if i < 0:
-                return
-            if i < len(self.drives):
-                self.go(self.drives[i][0])
-            else:
-                self.go(quick_places()[i - len(self.drives)][1])
 
         def go(self, path, keep_status=False, hist=True):
             if not path:
@@ -1264,11 +1250,6 @@ def run_gui():
                 self.tree.insert("", "end", iid=full, text=(name + "\\") if isd else name,
                                  values=("folder" if isd else human(size), when))
             self.refresh_drives()
-            low = os.path.normcase(path)
-            for i, (root, _) in enumerate(self.drives):
-                if low.startswith(os.path.normcase(root)):
-                    self.drive_box.current(i)
-                    break
             self.cfg["last_dir"] = path
             save_cfg(self.cfg)
             if not self.busy and not keep_status:
@@ -1480,26 +1461,6 @@ def run_gui():
 
         def build_os(self):
             self.run_bat("build.bat", "wait for it to finish; QuillOS.exe appears in the dist folder")
-
-        def remove_shortcuts(self):
-            found = old_os_shortcuts()
-            if not found:
-                self.say("There are no Quill OS shortcuts on the Desktop or in the Start Menu. Use Boot Quill OS here to start it.")
-                return
-            if not messagebox.askyesno(APP, "Quill OS is started from this Installer now (Boot Quill OS), so its Desktop and "
-                                            "Start Menu shortcuts are not needed.\n\nRemove these shortcuts?\n\n" + "\n".join(found),
-                                       default="yes", parent=self.root):
-                return
-            gone, failed = 0, []
-            for f in found:
-                try:
-                    os.remove(f)
-                    gone += 1
-                except OSError as e:
-                    failed.append("%s (%s)" % (f, e.strerror or e))
-            if failed:
-                self.error("Removed %d, but could not remove:\n\n%s" % (gone, "\n".join(failed)))
-            self.say("Removed %d Quill OS shortcut(s)." % gone)
 
         def delete_os(self):
             if not self.need_os():
