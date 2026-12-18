@@ -7,7 +7,7 @@ A small Windows tool for installing / updating Quill OS:
   * browse any drive (USB included), select several items, copy / cut / paste, move, extract .zip files and copy paths
     - copy / move / delete / zip extraction are handed to Windows Explorer's own engine (its progress + replace dialogs)
   * delete the Quill OS folder (so a new zip can be unzipped in its place)
-  * boot Quill OS (it asks where to boot: Terminal or Kernel), open the Quill Compiler
+  * boot Quill OS (it asks where to boot: Terminal or Kernel), open its core system folder (after a warning)
   * build Quill OS (opens build.bat)
   * change the Quill OS disk size and apply it to the system
 
@@ -29,7 +29,7 @@ import zlib
 
 IS_WIN = os.name == "nt"
 APP = "Quill OS Installer and Configuration"
-VERSION = "1.6"
+VERSION = "1.7"
 MAX_LIMIT_MB = 128                      # the same ceiling Quill OS itself uses
 
 
@@ -68,10 +68,6 @@ def save_cfg(cfg):
 # ===================================================================================================== finding Quill
 def is_os_dir(p):
     return bool(p) and os.path.isfile(os.path.join(p, "quillos.py")) and os.path.isdir(os.path.join(p, "osimage"))
-
-
-def is_compiler_dir(p):
-    return bool(p) and os.path.isfile(os.path.join(p, "qshell.py"))
 
 
 def _subdirs(p):
@@ -176,20 +172,6 @@ def boot_target(os_dir):
             return p, "QuillOS.exe"
     p = os.path.join(os_dir, "launch.bat") if os_dir else ""
     if p and os.path.isfile(p) and is_os_dir(os_dir):
-        return p, "launch.bat"
-    return "", ""
-
-
-def compiler_target(comp_dir):
-    for rel in (os.path.join("dist", "QuillCompiler.exe"), "QuillCompiler.exe"):
-        p = os.path.join(comp_dir, rel) if comp_dir else ""
-        if p and os.path.isfile(p):
-            return p, "QuillCompiler.exe"
-    sc = find_shortcut(("quill compiler", "quillcompiler"), ("debug", "os"))
-    if sc:
-        return sc, "shortcut"
-    p = os.path.join(comp_dir, "launch.bat") if comp_dir else ""
-    if p and os.path.isfile(p) and is_compiler_dir(comp_dir):
         return p, "launch.bat"
     return "", ""
 
@@ -1028,9 +1010,6 @@ def run_gui():
             self.os_dir = self.cfg.get("os_dir", "")
             if not is_os_dir(self.os_dir):
                 self.os_dir = find_dir(is_os_dir)
-            self.comp_dir = self.cfg.get("compiler_dir", "")
-            if not is_compiler_dir(self.comp_dir):
-                self.comp_dir = find_dir(is_compiler_dir)
             self.status = tk.StringVar(value="Ready.")
             self.osdir_text = tk.StringVar()
             self.build_ui()
@@ -1057,11 +1036,13 @@ def run_gui():
                 if theme in style.theme_names():
                     style.theme_use(theme)
                     break
-            style.configure("Danger.TButton", foreground="#a00000")
+            bold = ("Segoe UI" if IS_WIN else "TkDefaultFont", 9, "bold")
             try:
-                style.configure("Primary.TButton", font=("Segoe UI" if IS_WIN else "TkDefaultFont", 9, "bold"))
+                style.configure("Primary.TButton", font=bold)
+                style.configure("Danger.TButton", font=bold, foreground="#b00000")            # bold red: it deletes things
+                style.map("Danger.TButton", foreground=[("disabled", "#b08080"), ("active", "#d00000")])
             except Exception:
-                pass
+                style.configure("Danger.TButton", foreground="#b00000")
             pad = {"padx": 8, "pady": 3}
 
             # ---- row 1: where you are
@@ -1114,7 +1095,7 @@ def run_gui():
             for label, cmd in (("Copy", self.do_copy), ("Cut", self.do_cut), ("Paste", self.do_paste)):
                 ttk.Button(bar, text=label, width=7, command=cmd).pack(side="left", padx=(0, 3))
             ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=6)
-            for label, cmd in (("Move to...", self.move_to), ("Extract to...", self.extract)):
+            for label, cmd in (("Move to", self.move_to), ("Extract to", self.extract)):
                 ttk.Button(bar, text=label, command=cmd).pack(side="left", padx=(0, 3))
             more = ttk.Menubutton(bar, text="More")
             more_menu = tk.Menu(more, tearoff=0)
@@ -1126,24 +1107,38 @@ def run_gui():
             more.pack(side="left", padx=(3, 0))
             ttk.Label(bar, text="Ctrl / Shift click selects several", foreground="#666666").pack(side="right")
 
-            # ---- Quill OS: its folder, then what you can do with it
+            # ---- Quill OS: its folder, then what you can do with it, then (set apart) the dangerous one
             q = ttk.LabelFrame(r, text="Quill OS")
             q.pack(fill="x", **pad)
             info = ttk.Frame(q)
-            info.pack(fill="x", padx=8, pady=(5, 0))
-            ttk.Label(info, text="Folder:").pack(side="left")
-            ttk.Label(info, textvariable=self.osdir_text, foreground="#444444").pack(side="left", fill="x", expand=True, padx=(5, 0))
-            ttk.Button(info, text="Use this folder", command=self.set_os_folder).pack(side="right")
+            info.pack(fill="x", padx=8, pady=(5, 3))
+            ttk.Label(info, text="Folder:").pack(side="left", anchor="n")
+            folder_lbl = ttk.Label(info, textvariable=self.osdir_text, foreground="#444444", justify="left")
+            folder_lbl.pack(side="left", fill="x", expand=True, padx=(5, 8))
+            self.autowrap(folder_lbl)
+            ttk.Button(info, text="Use this folder", command=self.set_os_folder).pack(side="right", anchor="n")
             acts = ttk.Frame(q)
-            acts.pack(fill="x", padx=8, pady=8)
-            ttk.Button(acts, text="Boot Quill OS", style="Primary.TButton", command=self.boot_os).pack(side="left")
-            for label, cmd in (("Quill Compiler", self.open_compiler), ("Build Quill OS", self.build_os),
-                               ("Disk size...", self.disk_dialog)):
-                ttk.Button(acts, text=label, command=cmd).pack(side="left", padx=(5, 0))
-            ttk.Button(acts, text="Delete Quill OS folder...", style="Danger.TButton",
+            acts.pack(fill="x", padx=8, pady=(2, 6))
+            for col, (label, cmd, st) in enumerate((("Boot Quill OS", self.boot_os, "Primary.TButton"),
+                                                    ("Build Quill OS", self.build_os, "TButton"),
+                                                    ("Disk size", self.disk_dialog, "TButton"),
+                                                    ("System folder", self.open_system_folder, "TButton"))):
+                acts.columnconfigure(col, weight=1, uniform="osbtn")
+                ttk.Button(acts, text=label, style=st, command=cmd).grid(row=0, column=col, sticky="ew",
+                                                                          padx=(0 if col == 0 else 4, 0))
+            ttk.Separator(q, orient="horizontal").pack(fill="x", padx=8, pady=(0, 6))
+            danger = ttk.Frame(q)
+            danger.pack(fill="x", padx=8, pady=(0, 8))
+            note = ttk.Label(danger, text="Removes the program folder only. Your Quill OS accounts and files are kept.",
+                             foreground="#666666", justify="left")
+            note.pack(side="left", fill="x", expand=True, padx=(0, 8))
+            self.autowrap(note)
+            ttk.Button(danger, text="Delete Quill OS folder", style="Danger.TButton",
                        command=self.delete_os).pack(side="right")
 
-            ttk.Label(r, textvariable=self.status, anchor="w", relief="sunken").pack(fill="x", side="bottom")
+            status_lbl = ttk.Label(r, textvariable=self.status, anchor="w", relief="sunken", justify="left")
+            status_lbl.pack(fill="x", side="bottom")
+            self.autowrap(status_lbl, 8)
 
             # default size: big enough for every button, scaled for high-DPI screens (the old fixed 600x430 was too small)
             try:
@@ -1159,7 +1154,7 @@ def run_gui():
 
             self.menu = tk.Menu(r, tearoff=0)
             for label, cmd in (("Copy", self.do_copy), ("Cut", self.do_cut), ("Paste", self.do_paste),
-                               (None, None), ("Move to...", self.move_to), ("Extract to...", self.extract),
+                               (None, None), ("Move to", self.move_to), ("Extract to", self.extract),
                                (None, None), ("Copy item path", self.copy_item_path),
                                ("Copy folder path", self.copy_folder_path),
                                (None, None), ("Show in Explorer", lambda: self.explorer(True))):
@@ -1169,6 +1164,10 @@ def run_gui():
                     self.menu.add_command(label=label, command=cmd)
 
         # ---------------------------------------------------------------- helpers
+        def autowrap(self, label, pad=4):
+            """Long text wraps onto the next line to fit the window (it used to be cut off)."""
+            label.bind("<Configure>", lambda e, lb=label: lb.configure(wraplength=max(80, e.width - pad)))
+
         def say(self, text):
             self.status.set(text)
 
@@ -1187,7 +1186,7 @@ def run_gui():
                 self.say("Please wait - still busy.")
                 return
             self.busy = True
-            self.say(label + " ...")
+            self.say(label)
             self.root.config(cursor="watch")
             box = {}
 
@@ -1344,7 +1343,7 @@ def run_gui():
             if not sel:
                 self.say("Select the files / folders to move first.")
                 return
-            pick = Picker(self, "Move to...", "Move %d item(s) to which folder?" % len(sel), self.cwd,
+            pick = Picker(self, "Move to", "Move %d item(s) to which folder?" % len(sel), self.cwd,
                           ok_text="Move here").run()
             if not pick:
                 return
@@ -1360,7 +1359,7 @@ def run_gui():
             if not os.path.isdir(start):
                 start = os.path.dirname(zips[0])
             what = os.path.basename(zips[0]) if len(zips) == 1 else "%d zip files" % len(zips)
-            pick = Picker(self, "Extract to...", "Extract %s to which folder?  Pick a folder below (or type its path) and press "
+            pick = Picker(self, "Extract to", "Extract %s to which folder?  Pick a folder below (or type its path) and press "
                           "Extract here." % what, start, zips=zips, show_delete=True, ok_text="Extract here").run()
             if not pick:
                 return
@@ -1432,19 +1431,6 @@ def run_gui():
             self.say("Starting Quill OS from %s - a window asks where to boot (Terminal or Kernel)." % path if ok
                      else "Could not start Quill OS: " + why)
 
-        def open_compiler(self):
-            if not is_compiler_dir(self.comp_dir):
-                self.comp_dir = find_dir(is_compiler_dir)
-            path, kind = compiler_target(self.comp_dir)
-            if not path:
-                self.error("The Quill Compiler was not found (no QuillCompiler.exe, shortcut or launch.bat next to Quill OS).")
-                return
-            if self.comp_dir:
-                self.cfg["compiler_dir"] = self.comp_dir
-                save_cfg(self.cfg)
-            ok, why = start_file(path)
-            self.say(("Opening the Quill Compiler (%s)" % kind) if ok else "Could not open it: " + why)
-
         def run_bat(self, name, what):
             if name == "build.bat":
                 bat = os.path.expandvars(BUILD_BAT_TEMPLATE)                                    # always this exact file
@@ -1461,6 +1447,74 @@ def run_gui():
 
         def build_os(self):
             self.run_bat("build.bat", "wait for it to finish; QuillOS.exe appears in the dist folder")
+
+        def confirm_system_folder(self, folder):
+            """The warning window for the core system folder.  Returns True only when the person ticks the box and presses Open."""
+            win = tk.Toplevel(self.root)
+            win.title("Open the Quill OS system folder")
+            win.transient(self.root)
+            win.resizable(False, False)
+            result = {"ok": False}
+            body = ttk.Frame(win, padding=12)
+            body.pack(fill="both", expand=True)
+            wrap = 520
+            head_font = ("Segoe UI" if IS_WIN else "TkDefaultFont", 11, "bold")
+            ttk.Label(body, text="WARNING - this is the core of Quill OS", font=head_font, foreground="#b00000").pack(anchor="w")
+            ttk.Label(body, text="You are about to open this folder in Windows Explorer:", wraplength=wrap,
+                      justify="left").pack(anchor="w", pady=(8, 2))
+            path_var = tk.StringVar(value=folder)
+            box = ttk.Entry(body, textvariable=path_var, state="readonly")
+            box.pack(fill="x")
+            ttk.Label(body, text="It holds the system files that make Quill OS run: the boot program (boot.q) and every built-in app.",
+                      wraplength=wrap, justify="left").pack(anchor="w", pady=(8, 6))
+            points = (
+                ("You are responsible for any damage.", "If you edit, rename, move or delete files in this folder, Quill OS can stop "
+                 "starting, crash or behave unpredictably. Any damage that follows is your responsibility, so make a copy of the "
+                 "folder first."),
+                ("Do NOT install or save any files here.", "Anything placed in this folder is treated as part of the system and "
+                 "could be malware. Never add files from a source you do not fully trust."),
+                ("Close Quill OS first.", "Changes are read the next time it starts. A built QuillOS.exe only picks them up after "
+                 "Build Quill OS."))
+            for head, text in points:
+                row = ttk.Frame(body)
+                row.pack(fill="x", pady=2)
+                ttk.Label(row, text="\u2022", width=2).pack(side="left", anchor="n")
+                ttk.Label(row, text=head + " " + text, wraplength=wrap - 20, justify="left").pack(side="left", fill="x", expand=True)
+            agree = tk.BooleanVar(value=False)
+            btns = ttk.Frame(body)
+            open_btn = ttk.Button(btns, text="Open folder", state="disabled", command=lambda: (result.update(ok=True), win.destroy()))
+            ttk.Checkbutton(body, text="I understand the risks and accept responsibility for any changes I make",
+                            variable=agree, command=lambda: open_btn.configure(state="normal" if agree.get() else "disabled")
+                            ).pack(anchor="w", pady=(10, 6))
+            btns.pack(fill="x")
+            cancel = ttk.Button(btns, text="Cancel", command=win.destroy)
+            cancel.pack(side="right")
+            open_btn.pack(side="right", padx=(0, 6))
+            win.bind("<Escape>", lambda e: win.destroy())
+            win.protocol("WM_DELETE_WINDOW", win.destroy)
+            try:
+                win.update_idletasks()
+                win.geometry("+%d+%d" % (self.root.winfo_rootx() + 60, self.root.winfo_rooty() + 60))
+            except Exception:
+                pass
+            cancel.focus_set()
+            win.grab_set()
+            self.root.wait_window(win)
+            return result["ok"]
+
+        def open_system_folder(self):
+            if not self.need_os():
+                return
+            folder = os.path.normpath(os.path.join(self.os_dir, "osimage", "system"))
+            if not os.path.isdir(folder):
+                self.error("The system folder was not found:\n\n%s\n\nIt should be inside the Quill OS folder. "
+                           "Unzip Quill OS again if it is missing." % folder)
+                return
+            if not self.confirm_system_folder(folder):
+                self.say("Cancelled - the system folder was not opened.")
+                return
+            ok, why = open_in_explorer(folder)
+            self.say("Opened the system folder in Explorer: %s" % folder if ok else "Could not open it: " + why)
 
         def delete_os(self):
             if not self.need_os():
@@ -1489,7 +1543,7 @@ def run_gui():
             def done(r):
                 if r[0]:
                     self.go(parent)
-                    self.say("Deleted. Unzip the new Quill OS zip here (select it and press Extract to...).")
+                    self.say("Deleted. Unzip the new Quill OS zip here (select it and press Extract to).")
             self.run_bg("Deleting the Quill OS folder", work, done)
 
         # ---------------------------------------------------------------- disk size
