@@ -1,4 +1,4 @@
-QUILL OS INSTALLER AND CONFIGURATION  (version 1.6)
+QUILL OS INSTALLER AND CONFIGURATION  (version 1.7)
 =====================================================
 A small window for installing and updating Quill OS.  Not part of Quill OS itself - it is a normal Windows program.
 
@@ -44,7 +44,7 @@ THE WINDOW
 
 UPDATING QUILL OS (the usual steps)
   1. Close Quill OS.   2. Delete Quill OS folder.   3. Put the new QuillOS.zip in the folder you are looking at, select
-  it and press Extract zip.   4. Build Quill OS (or just use launch.bat inside it), then Boot Quill OS (there are no shortcuts any more).
+  it and press Extract to.   4. Build Quill OS (or just use launch.bat inside it), then Boot Quill OS (there are no shortcuts any more).
 
 NOTES
   * Settings are kept in %APPDATA%\QuillSetup\config.json.
@@ -81,6 +81,14 @@ Update 1.5
   removes them after you confirm.
 - When Quill OS boots (Quill OS 4.0), a window asks where to boot to: Terminal or Kernel. Cancel closes Quill OS.
 
+Update 1.6
+----------
+- The Remove shortcuts button is gone (Quill OS has no shortcuts any more).
+- Tidier window: the drive drop-down is gone (the folder tree on the left already lists every drive and the quick places);
+  Back / Forward / Up and the path box share one row; the seven file buttons became one slim row (Copy, Cut, Paste | Move to...,
+  Extract to... | More); the Quill buttons sit in one "Quill OS" box with the folder line above them: Boot Quill OS (bold),
+  Quill Compiler, Build Quill OS, Disk size..., and Delete Quill OS folder on its own at the right.
+
 Update 1.7
 ----------
 - The Quill Compiler button is gone (the compiler is part of Quill OS now: type  comp  in its Terminal or press Alt+C in the Editor).
@@ -91,12 +99,3 @@ Update 1.7
 - Tidier Quill OS box: Boot Quill OS (bold), Build Quill OS, Disk size and System folder are four equal-width buttons in one row.
 - No more trailing dots: Move to, Extract to, Disk size and the status messages no longer end in "...". Long text (the folder
   path, notes, the status line) now wraps onto the next line instead of being cut off.
-
-Update 1.6
-----------
-- The Remove shortcuts button is gone (Quill OS has no shortcuts any more).
-- Tidier window: the drive drop-down is gone (the folder tree on the left already lists every drive and the quick places);
-  Back / Forward / Up and the path box share one row; the seven file buttons became one slim row (Copy, Cut, Paste | Move to...,
-  Extract to... | More); the Quill buttons sit in one "Quill OS" box with the folder line above them: Boot Quill OS (bold),
-  Quill Compiler, Build Quill OS, Disk size..., and Delete Quill OS folder on its own at the right.
-
